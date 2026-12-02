@@ -3,170 +3,113 @@ import os
 import json
 import random
 import urllib.request
+import urllib.error
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-# --------------------------------
-# CAPTAIN SPOON - FREE EDITION
-# --------------------------------
+# =====================================
+# CAPTAIN SPOON - DAILY JOKE BOT
+# =====================================
+
+WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL")
+HISTORY_FILE = "recent_quotes.json"
+
+if not WEBHOOK_URL:
+    raise SystemExit("ERROR: Discord webhook secret is missing!")
 
 # Only post at 18:00 Belgian time.
 now = datetime.now(ZoneInfo("Europe/Brussels"))
 
 if now.hour != 18 and os.getenv("FORCE_POST") != "true":
-    print("Not 18:00 in Belgium. No post today.")
+    print("Not 18:00 in Belgium. Skipping today's post.")
     raise SystemExit(0)
 
-# 100 original jokes and silly quotes.
+# =====================================
+# JOKE COLLECTION
+# =====================================
+
 JOKES = [
-    "I tried to be normal once. Worst two minutes of my life.",
-    "My brain has too many tabs open and one of them is playing music.",
-    "I am not lazy. I am on energy-saving mode.",
-    "The early bird gets the worm, but the second mouse gets the cheese.",
-    "I put the 'pro' in procrastination.",
-    "My bed and I are perfect for each other, but my alarm clock keeps trying to break us up.",
-    "If at first you don't succeed, redefine success.",
-    "I have a photographic memory. Unfortunately, the lens cap is on.",
-    "Common sense is like a software update. Some people keep clicking remind me later.",
-    "I asked the mirror for advice. It reflected on the matter.",
-    "My wallet is like an onion. Opening it makes me cry.",
-    "I don't need a hairdresser. My pillow gives me a new hairstyle every morning.",
-    "The secret to confidence is pretending your Wi-Fi is always connected.",
-    "I started a band called 1023MB. We haven't got a gig yet.",
-    "I told my computer I needed a break. It said no problem and crashed.",
-    "I used to be indecisive. Now I'm not so sure.",
-    "My favourite exercise is a cross between a lunge and a crunch. I call it lunch.",
-    "I am reading a book about anti-gravity. It is impossible to put down.",
-    "The future is bright. Someone forgot to turn off the high beams.",
-    "I don't have a bucket list. I have a spreadsheet of mild disappointments.",
-    "Some people bring joy wherever they go. Others whenever they go.",
-    "I asked my dog what's two minus two. He said nothing.",
-    "I would tell you a construction joke, but I'm still working on it.",
-    "My plants are thriving. They have no idea I am responsible for them.",
-    "I have a joke about paper, but it's tearable.",
-    "I tried to catch fog yesterday. Mist.",
-    "The calendar's days are numbered.",
+    "Why don't skeletons fight? They don't have the guts.",
+    "I told my computer I needed a break. It froze.",
+    "Why did the bicycle fall over? It was two-tired.",
     "I used to hate facial hair, but then it grew on me.",
-    "I told a joke about a roof. It went over everyone's head.",
-    "I am great at multitasking. I can waste time, be unproductive and procrastinate all at once.",
-    "My room isn't messy. It's an interactive museum of my decisions.",
-    "I don't rise and shine. I caffeinate and hope.",
-    "A balanced diet means a biscuit in each hand.",
-    "I tried to organise a hide-and-seek tournament, but good players are hard to find.",
-    "My phone battery lasts longer than my motivation.",
-    "I don't trust stairs. They're always up to something.",
-    "I wanted to be a baker, but I couldn't make enough dough.",
-    "The problem with time travel jokes is that people don't like them in the present.",
-    "I named my Wi-Fi Titanic. It keeps sinking.",
-    "I told my suitcase there would be no holiday this year. Now I'm dealing with emotional baggage.",
-    "A boiled egg every morning is hard to beat.",
-    "I have a joke about chemistry, but I don't think it will get a reaction.",
-    "I bought a ceiling fan. Complete waste of money. He just stands there applauding the ceiling.",
-    "I tried to write a joke about electricity. It was shocking.",
-    "My schedule is like a haunted house. Nothing happens when expected.",
-    "I asked a librarian if books about paranoia were available. She whispered, 'They're right behind you.'",
-    "I don't need a map. I have a strong sense of wrong direction.",
-    "My hobbies include starting hobbies.",
-    "I tried to make a belt out of watches. It was a waist of time.",
-    "The moon is always there for me. Very distant, but supportive.",
+    "What do you call fake spaghetti? An impasta.",
+    "Why was the maths book sad? Too many problems.",
+    "I only know 25 letters of the alphabet. I don't know Y.",
+    "What do you call a sleeping dinosaur? A dino-snore.",
+    "Why did the scarecrow win an award? He was outstanding in his field.",
+    "What is a computer's favourite snack? Microchips.",
+    "I asked my dog what's two minus two. He said nothing.",
+    "Why can't you trust stairs? They're always up to something.",
+    "What do you call cheese that isn't yours? Nacho cheese.",
+    "I used to be a baker, but I couldn't make enough dough.",
+    "Why did the tomato blush? It saw the salad dressing.",
+    "What do you call a fish with no eyes? Fsh.",
+    "Why did the golfer bring two pairs of trousers? In case he got a hole in one.",
+    "What do clouds wear? Thunderwear.",
+    "I tried to catch fog yesterday. Mist.",
+    "Why was the computer cold? It left its Windows open.",
+    "What do you call a bear with no teeth? A gummy bear.",
+    "Why did the coffee call the police? It got mugged.",
+    "What did one wall say to the other? I'll meet you at the corner.",
+    "Why don't eggs tell jokes? They might crack up.",
+    "What is orange and sounds like a parrot? A carrot.",
+    "I wondered why the ball was getting bigger. Then it hit me.",
+    "Why are ghosts bad liars? You can see right through them.",
+    "What do you call a pile of cats? A meowtain.",
+    "Why did the phone wear glasses? It lost its contacts.",
+    "What did the ocean say to the beach? Nothing, it just waved.",
+    "Why was six afraid of seven? Because seven eight nine.",
+    "What do you call a factory that makes okay products? A satisfactory.",
     "I made a pencil with two erasers. It was pointless.",
-    "I have a joke about infinity. It never ends.",
-    "I told my fridge a secret. It kept it cool.",
-    "The internet is full of information. Most of it is people arguing about sandwiches.",
-    "I asked a cloud for advice. It said to go with the flow.",
-    "My favourite sport is competitive napping.",
-    "I don't make mistakes. I create unexpected features.",
-    "My alarm clock and I are in a toxic relationship.",
-    "I tried to learn patience, but the course took too long.",
-    "I have a PhD in opening the fridge and forgetting why.",
-    "If life gives you lemons, check whether you ordered oranges.",
-    "My brain has entered airplane mode.",
-    "I am not arguing. I am just explaining why I am technically correct.",
-    "The best way to remember your password is to forget it immediately.",
-    "I tried to become a morning person. The morning declined.",
-    "I asked a spoon what its purpose was. It said it was stirring up trouble.",
-    "A spoon walks into a bar. The bartender says, 'We don't serve cutlery.'",
-    "I am the CEO of doing things tomorrow.",
-    "My motivation is currently buffering.",
-    "I don't snore. I dream I'm a motorcycle.",
-    "I tried to make a joke about time. You didn't get it in time.",
-    "I told my shoes a joke. They were tongue-tied.",
-    "I put my phone on silent. Now it won't tell me anything.",
-    "My computer has a good sense of humour. It keeps sending me error messages.",
-    "I tried to build a time machine, but I ran out of time.",
-    "I have a joke about pizza, but it's too cheesy.",
-    "The vacuum cleaner is the most successful member of my family. It really sucks up the work.",
-    "I asked the ocean for a high five. It waved.",
-    "My life is like a group project: confusing and somehow I'm doing all the work.",
-    "I tried to make a joke about a broken pencil. There was no point.",
-    "My brain is a browser with 47 tabs and no idea where the sound is coming from.",
-    "I don't need therapy. I need a snack and a firmware update.",
-    "I wanted to tell a joke about a boomerang, but it'll come back to me.",
-    "My plants told me to leaf them alone.",
-    "I have a joke about a staircase, but it's a step too far.",
-    "I don't chase dreams. I walk slowly and hope they catch up.",
-    "My favourite kind of music is anything that doesn't require me to choose.",
-    "I tried to make a joke about glue, but I got stuck.",
-    "I asked my calculator if it was happy. It said it could count on me.",
-    "I have a joke about a broken clock. It's right twice a day.",
-    "I started a diet of only clocks. It's time-consuming.",
-    "I don't have an attitude problem. You have a perception problem.",
-    "My future is so bright I need to update my graphics drivers.",
-    "I tried to make a joke about a battery. It had no charge.",
-    "I told my chair a secret. It kept me seated.",
-    "I am not lost. I'm exploring the wrong coordinates.",
-    "My brain is sponsored by random thoughts.",
-    "A spoon a day keeps the soup away.",
-    "Captain Spoon's wisdom is free. Understanding it costs extra.",
-    "Never trust a spoon with a secret. It always stirs things up.",
-    "I tried to become a legend, but the tutorial was too long.",
-    "If you can't convince them, confuse them with a spoon.",
-    "The spoon is mightier than the fork. It has a deeper understanding.",
-    "I have achieved inner peace. It was in the last place I looked.",
-    "Today's plan: survive, hydrate, and avoid unnecessary side quests.",
-    "Remember: even a broken clock is right twice a day. You're doing great.",
-    "My brain just sent me a meeting invite. I declined.",
-    "I don't make the rules. I barely understand the menu.",
-    "Somewhere, a potato believes in you.",
-    "I asked the universe for a sign. It sent a loading icon.",
-    "Be like a spoon: stay rounded, stay useful, and never get forked.",
-    "I tried to be mysterious, but I accidentally explained everything.",
-    "The secret ingredient is always questionable decision-making."
+    "Why did the banana go to the doctor? It wasn't peeling well.",
+    "What do you call a boomerang that doesn't come back? A stick.",
+    "Why did the music teacher need a ladder? To reach the high notes.",
+    "What is a skeleton's favourite instrument? The trom-bone.",
+    "Why did the cookie go to the hospital? It felt crumby.",
+    "What do you call a lazy kangaroo? A pouch potato.",
+    "Why was the broom late? It swept in.",
+    "I bought a boat because it was on sail.",
+    "Why don't oysters donate to charity? They're shellfish.",
+    "What did the zero say to the eight? Nice belt!",
+    "Why did the student eat their homework? The teacher said it was a piece of cake.",
+    "What do you call a cow with no legs? Ground beef.",
+    "Why did the computer go to the doctor? It had a virus.",
+    "What kind of tree fits in your hand? A palm tree.",
+    "Why was the stadium so cool? It was full of fans.",
+    "What do you call a nervous javelin thrower? Shakespeare.",
+    "Why did the duck get a job? To pay for its bills."
 ]
 
-HISTORY_FILE = "recent_quotes.json"
+# =====================================
+# LOAD RECENT JOKES
+# =====================================
 
-# Load previously posted jokes
 try:
     with open(HISTORY_FILE, "r", encoding="utf-8") as file:
         history = json.load(file)
 except (FileNotFoundError, json.JSONDecodeError):
     history = []
 
-# Choose a joke that wasn't used recently
-available = [j for j in JOKES if j not in history]
+available_jokes = [joke for joke in JOKES if joke not in history]
 
-if not available:
+if not available_jokes:
     history = []
-    available = JOKES.copy()
+    available_jokes = JOKES.copy()
 
-quote = random.choice(available)
+joke = random.choice(available_jokes)
 
-# Remember the last 30
-history.append(quote)
-history = history[-30:]
+# =====================================
+# CREATE DISCORD MESSAGE
+# =====================================
 
-with open(HISTORY_FILE, "w", encoding="utf-8") as file:
-    json.dump(history, file, ensure_ascii=False, indent=2)
-
-# Create the Discord embed
 payload = {
     "username": "Captain Spoon",
     "embeds": [
         {
             "title": "🥄 DAILY SPOON WISDOM",
-            "description": f"**{quote}**\n\n— Captain Spoon 🥄",
-            "color": 16753920,
+            "description": f"**{joke}**\n\n— Captain Spoon",
+            "color": 15844367,
             "footer": {
                 "text": "Wisdom level: questionably high."
             }
@@ -174,28 +117,46 @@ payload = {
     ]
 }
 
-webhook = os.environ.get("DISCORD_WEBHOOK_URL")
-
-if not webhook:
-    raise RuntimeError("Missing Discord webhook secret.")
+data = json.dumps(payload).encode("utf-8")
 
 request = urllib.request.Request(
-    webhook,
-    data=json.dumps(payload).encode("utf-8"),
+    WEBHOOK_URL,
+    data=data,
     headers={
-    "Content-Type": "application/json",
-    "User-Agent": "CaptainSpoon/1.0"
-}
+        "Content-Type": "application/json",
+        "User-Agent": "CaptainSpoon/1.0"
+    },
     method="POST"
 )
 
+# =====================================
+# SEND MESSAGE
+# =====================================
+
 try:
-    with urllib.request.urlopen(request, timeout=20) as result:
+    with urllib.request.urlopen(request, timeout=20) as response:
         print("Captain Spoon successfully posted!")
+        print("HTTP status:", response.status)
+        print("Joke:", joke)
 
 except urllib.error.HTTPError as error:
-    print("Discord error:", error.code)
-    print("Discord response:", error.read().decode("utf-8"))
+    print("Discord rejected the request.")
+    print("HTTP status:", error.code)
+    print("Response:", error.read().decode("utf-8"))
     raise
-    print("HTTP status:", result.status)
-    print("Quote:", quote)
+
+except urllib.error.URLError as error:
+    print("Could not connect to Discord:", error)
+    raise
+
+# =====================================
+# SAVE JOKE HISTORY
+# =====================================
+
+history.append(joke)
+history = history[-30:]
+
+with open(HISTORY_FILE, "w", encoding="utf-8") as file:
+    json.dump(history, file, indent=4, ensure_ascii=False)
+
+print("Joke history saved.")
