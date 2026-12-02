@@ -186,7 +186,13 @@ request = urllib.request.Request(
     method="POST"
 )
 
-with urllib.request.urlopen(request, timeout=20) as result:
-    print("Captain Spoon posted successfully!")
+try:
+    with urllib.request.urlopen(request, timeout=20) as result:
+        print("Captain Spoon successfully posted!")
+
+except urllib.error.HTTPError as error:
+    print("Discord error:", error.code)
+    print("Discord response:", error.read().decode("utf-8"))
+    raise
     print("HTTP status:", result.status)
     print("Quote:", quote)
