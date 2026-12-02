@@ -1,0 +1,39 @@
+
+name: Captain Spoon Daily Wisdom
+
+on:
+  schedule:
+    - cron: "0 16 * * *"
+    - cron: "0 17 * * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get Captain Spoon
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Post daily joke
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          FORCE_POST: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+        run: python "Captain Spoon.py"
+
+      - name: Save joke history
+        run: |
+          git config user.name "Captain Spoon"
+          git config user.email "captain-spoon@users.noreply.github.com"
+          git add recent_quotes.json
+          git diff --cached --quiet || git commit -m "Save Captain Spoon joke history"
+          git push
